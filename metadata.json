@@ -1,0 +1,26 @@
+{
+  "map": "Carla/Maps/Town10HD_Opt",
+  "vehicle": "vehicle.lincoln.mkz_2020",
+  "fixed_delta_seconds": 0.05,
+  "num_frames": 500,
+  "warmup_frames": 10,
+  "geo_reference": {
+    "lat": 0.0,
+    "lon": 0.0,
+    "alt": 0.0
+  },
+  "noise": {
+    "gnss_lat_stddev_deg": 2.7e-05,
+    "gnss_lon_stddev_deg": 2.7e-05,
+    "gnss_alt_stddev_m": 0.5,
+    "imu_accel_stddev_mps2": 0.015,
+    "imu_gyro_stddev_rads": 0.001
+  },
+  "conventions": {
+    "coordinate_system": "UE4 left-hand: X=forward, Y=right, Z=up",
+    "gt_yaw": "degrees, clockwise-positive looking down; negate for standard CCW/ROS",
+    "gyro_unit": "rad/s raw",
+    "accel_unit": "m/s^2",
+    "timestamp": "simulation seconds from episode start"
+  }
+}

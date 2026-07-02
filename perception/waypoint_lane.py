@@ -140,7 +140,18 @@ class WaypointLane:
     def get_debug_waypoints(self, num=20, spacing=2.0):
         """Tra ve list carla.Location cua `num` waypoint phia truoc xe,
         cach nhau `spacing` met (dung wp.next() lap lai), de ve overlay
-        len camera/HUD."""
+        len camera/HUD va lam hanh lang lane cho LidarCluster
+        (_compute_lane_corridor_mask).
+
+        O giao lo/nga re, wp.next() co the tra ve NHIEU waypoint kha di
+        (cac lane/huong khac nhau tai diem re). Neu cu lay [0] mot cach
+        mu quang, ket qua se khong on dinh giua cac lan goi (moi frame co
+        the "nhay" sang mot nhanh khac) - da xac nhan qua debug log gay
+        hanh lang phia truoc chap chon, lam AEB/FOLLOW giat luc re trai o
+        giao lo. Khi co nhieu lua chon, uu tien waypoint co huong (yaw)
+        GAN NHAT voi waypoint hien tai (di "thang" theo duong dang di,
+        kha nang cao la lane goc dang bam thay vi nhay sang lane cat
+        ngang/re khac) - giu hanh lang ON DINH qua tung frame."""
         vehicle_location = self.vehicle.get_transform().location
         wp = self.map.get_waypoint(
             vehicle_location, project_to_road=True,
@@ -152,6 +163,20 @@ class WaypointLane:
             next_wps = current.next(spacing)
             if not next_wps:
                 break
-            current = next_wps[0]
+            if len(next_wps) == 1:
+                current = next_wps[0]
+            else:
+                current_yaw = current.transform.rotation.yaw
+                current = min(
+                    next_wps,
+                    key=lambda w: abs(self._yaw_diff(w.transform.rotation.yaw, current_yaw)))
             locations.append(current.transform.location)
         return locations
+
+    @staticmethod
+    def _yaw_diff(a, b):
+        """Chenh lech goc (do) tu b sang a, quy ve [-180, 180]."""
+        d = (a - b) % 360.0
+        if d > 180.0:
+            d -= 360.0
+        return d

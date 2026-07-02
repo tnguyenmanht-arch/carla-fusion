@@ -121,6 +121,7 @@ class ModeManager:
         # --- DEBUG TAM THOI (xoa sau khi tim ra cho ket) ---
         self._debug_last_acc_mode = None
         self._debug_lane_change_log_timer = 0.0
+        self._debug_follow_log_timer = 0.0
 
         self._last_auto_throttle = 0.0
         self._last_auto_brake = 0.0
@@ -226,6 +227,24 @@ class ModeManager:
                           gated_left_clear, gated_right_clear,
                           self._lane_change_cooldown, speed * 3.6))
                 self._debug_last_acc_mode = acc_result["mode"]
+
+            # --- DEBUG TAM THOI: log DINH KY (khong chi luc doi mode) khi
+            # dang FOLLOW - de xem left_clear/right_clear co thuc su duoc
+            # cap nhat/thay doi trong SUOT thoi gian FOLLOW hay khong (vd
+            # xe cu o FOLLOW nhieu giay tu 15m xuong 5m, muon biet lane co
+            # bao gio "mo ra" giua chung khong, khong chi ngay luc vua vao
+            # FOLLOW). Xoa sau khi tim ra cho ket. ---
+            if acc_result["mode"] == self.acc.MODE_FOLLOW:
+                self._debug_follow_log_timer += dt
+                if self._debug_follow_log_timer >= 0.3:
+                    self._debug_follow_log_timer = 0.0
+                    print("[DEBUG] FOLLOW watch: front=%s left_clear=%s right_clear=%s "
+                          "cooldown=%.1f speed=%.1fkm/h" % (
+                              ("%.1fm" % front_distance) if front_distance is not None else "None",
+                              gated_left_clear, gated_right_clear,
+                              self._lane_change_cooldown, speed * 3.6))
+            else:
+                self._debug_follow_log_timer = 0.0
 
             # Xem co nen COMMIT sang LANE_CHANGE khong: dang FOLLOW that su
             # (co vat can trong hanh lang duong di - da bat dau phan ung)

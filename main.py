@@ -435,10 +435,12 @@ def spawn_traffic(client, world, ego_vehicle, num_vehicles=20):
     # (--hybrid option cua generate_traffic.py).
     traffic_manager.set_hybrid_physics_mode(True)
     traffic_manager.set_hybrid_physics_radius(70.0)
-    # NPC chay cham hon toc do gioi han 30% -> giam rui ro va cham/leo via
-    # he khi vao giao lo (tuong tu traffic_manager.global_percentage_speed_difference
-    # o cuoi generate_traffic.py).
-    traffic_manager.global_percentage_speed_difference(30.0)
+    # NPC chay cham hon toc do gioi han - tuong tu
+    # traffic_manager.global_percentage_speed_difference o cuoi
+    # generate_traffic.py. Giam tu 30% xuong 10% (2026-07-02, theo yeu cau
+    # tang toc NPC) - van giu 1 chut du de tranh rui ro va cham/leo via he
+    # o giao lo, nhung nhanh hon dang ke so truoc.
+    traffic_manager.global_percentage_speed_difference(10.0)
     # Khong dung synchronous mode vi game_loop() khong tu goi world.tick().
     traffic_manager.set_synchronous_mode(False)
 

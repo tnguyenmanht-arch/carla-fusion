@@ -49,8 +49,24 @@ class LidarCluster:
     CLUSTER_RANGE = (1.0, 50.0)
 
     # Nguong de quyet dinh co can kiem tra lane 2 ben hay khong. Gia tri
-    # nay co y nghia giong ACCPlanner.FOLLOW_DISTANCE (15m) nhung khai
-    # bao rieng o day vi perception khong nen phu thuoc nguoc vao control.
+    # nay co y nghia giong ACCPlanner.FOLLOW_DISTANCE nhung khai bao rieng
+    # o day vi perception khong nen phu thuoc nguoc vao control.
+    #
+    # KHOI PHUC 2026-07-02: tung bo dieu kien nay (luon kiem tra that moi
+    # frame) voi ly do "gia tri True mac dinh khong dang tin cho tinh
+    # nang doi lane som". Nhung SIDE_LANE_MAX_X (13m) KHONG co can duoi
+    # theo x (kiem tra ca phia SAU xe, khong chi phia truoc) - kiem tra
+    # LIEN TUC (moi frame, ke ca luc dang CRUISE binh thuong) trong giao
+    # thong mat do vua phai gan nhu LUON tim thay 1 xe nao do trong pham
+    # vi do, khien left/right_lane_clear gan nhu luon la False -> lane
+    # change KHONG con kich hoat duoc trong bat ky hoan canh nao (regression
+    # nghiem trong hon ca bug goc). Khoi phuc lai dieu kien chan nay.
+    #
+    # Da thu nang len 18.0 (2026-07-02, lan 2) de khop hysteresis cua
+    # ACCPlanner (FOLLOW_EXIT_MARGIN=3.0) - nhung bi yeu cau khoi phuc lai
+    # 15.0 ngay (chua kip xac nhan ket qua thuc te truoc khi ket thuc
+    # session). GIU NGUYEN 15.0 - khong tu y doi lai 18.0 neu chua duoc
+    # xac nhan.
     FOLLOW_DISTANCE = 15.0
 
     # Quy uoc y trong CARLA co the doi dau tuy map (lane phai/trai khac
@@ -101,6 +117,13 @@ class LidarCluster:
         self._FY = self._FX
         self._CX = config.CAMERA_WIDTH / 2.0
         self._CY = config.CAMERA_HEIGHT / 2.0
+
+        # --- DEBUG TAM THOI: theo doi hanh lang lane co "nhay" bat thuong
+        # khong (nghi van re trai o giao lo bi giat do get_debug_waypoints()
+        # lay nham nhanh re khac nhau giua cac frame). Xoa sau khi tim ra
+        # nguyen nhan. ---
+        self._debug_last_corridor_end = None
+        self._debug_corridor_jump_threshold = 3.0  # met
 
     def process(self, point_cloud_raw):
         """Callback cho LidarSensor.listen(). point_cloud_raw:
@@ -237,6 +260,29 @@ class LidarCluster:
 
         corridor_locations = self.waypoint_lane.get_debug_waypoints(
             num=self.LANE_CORRIDOR_NUM_WAYPOINTS, spacing=self.LANE_CORRIDOR_SPACING)
+
+        # --- DEBUG TAM THOI: kiem tra corridor co "nhay" bat thuong giua 2
+        # lan lien tiep khong - nghi van get_debug_waypoints() (dung
+        # waypoint.next() lap lai, lay [0]) lay nham nhanh re khac nhau tai
+        # giao lo, gay front-corridor chap chon luc re trai. Xoa sau khi
+        # tim ra nguyen nhan. ---
+        if len(corridor_locations) < 2:
+            print("[DEBUG] CORRIDOR FALLBACK: chi lay duoc %d/%d waypoint, "
+                  "fallback ve dai thang co dinh" % (
+                      len(corridor_locations), self.LANE_CORRIDOR_NUM_WAYPOINTS))
+        else:
+            end_point = corridor_locations[-1]
+            if self._debug_last_corridor_end is not None:
+                jump = ((end_point.x - self._debug_last_corridor_end.x) ** 2 +
+                        (end_point.y - self._debug_last_corridor_end.y) ** 2) ** 0.5
+                if jump > self._debug_corridor_jump_threshold:
+                    print("[DEBUG] CORRIDOR JUMP: %.1fm | diem cuoi corridor (%.1f,%.1f) -> "
+                          "(%.1f,%.1f) | so waypoint lay duoc=%d/%d" % (
+                              jump, self._debug_last_corridor_end.x, self._debug_last_corridor_end.y,
+                              end_point.x, end_point.y, len(corridor_locations),
+                              self.LANE_CORRIDOR_NUM_WAYPOINTS))
+            self._debug_last_corridor_end = end_point
+
         if len(corridor_locations) < 2:
             return None
 
@@ -273,6 +319,16 @@ class LidarCluster:
         """Chi kiem tra khi dang can bam theo xe truoc (front_distance <
         FOLLOW_DISTANCE); neu khong can doi lane thi coi nhu "trong"
         (gia tri nay khong duoc ACCPlanner dung toi trong truong hop do).
+
+        KHOI PHUC 2026-07-02 (xem comment o FOLLOW_DISTANCE phia tren):
+        tung thu bo dieu kien nay de "luon kiem tra that", nhung
+        SIDE_LANE_MAX_X (13m) khong co can duoi theo x nen kiem tra CA
+        PHIA SAU xe - lam lien tuc moi frame trong giao thong mat do vua
+        phai gan nhu luon tim thay 1 xe nao do, khien lane_clear gan nhu
+        luon False -> lane change KHONG con kich hoat duoc trong bat ky
+        hoan canh nao. Khoi phuc dieu kien chan nay: van co the co du
+        lieu "chua xac minh" (True mac dinh) khi con xa, nhung do la danh
+        doi chap nhan duoc hon la lam gay hoan toan tinh nang doi lane.
 
         Dung toa do GOC (chua loc theo MAX_ABS_Y) vi vung kiem tra (vd
         -6 < y < -2) nam ngoai pham vi loc cua front-lane (|y| < 4)."""

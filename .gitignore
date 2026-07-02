@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Model khong dung toi trong code hien tai (WaypointLane dung ground-truth
+# CARLA map, khong dung ONNX nay) - 234MB, vuot gioi han file cua GitHub.
+models/lane.onnx
+
+# Local editor / tool settings
+.vscode/
